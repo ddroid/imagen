@@ -1,0 +1,14 @@
+{
+  "name": "imagen",
+  "version": "1.0.0",
+  "description": "Polished image-generation webapp wired to a cli-proxy and Sogni AI",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@sogni-ai/sogni-client": "^5.3.1"
+  }
+}
