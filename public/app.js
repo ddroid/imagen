@@ -25,7 +25,7 @@ const els = {
 let models = [];
 let count = 0;
 let mode = 'generate'; // 'generate' | 'edit'
-let provider = 'cli'; // 'cli' | 'sogni'
+let provider = 'cli'; // 'cli' | 'melious' | 'sogni'
 let refFiles = []; // [{ file, url }]
 
 function setConn(state, text) {
@@ -37,9 +37,10 @@ async function loadModels() {
   setConn('', 'connecting…');
   els.model.innerHTML = '<option value="">loading…</option>';
   try {
-    const res = await fetch(provider === 'sogni' ? '/api/sogni/models' : '/api/models');
+    const endpoint = provider === 'sogni' ? '/api/sogni/models' : (provider === 'melious' ? '/api/melious/models' : '/api/models');
+    const res = await fetch(endpoint);
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || `Failed (${res.status})`);
+    if (!res.ok) throw new Error(data?.error?.message || data?.error || `Failed (${res.status})`);
     models = data.models || [];
     if (!models.length) throw new Error('No models returned');
     els.model.innerHTML = '';
@@ -50,7 +51,11 @@ async function loadModels() {
       opt.textContent = id;
       els.model.appendChild(opt);
     }
-    if (ids.includes('gpt-image-2')) els.model.value = 'gpt-image-2';
+    if (provider === 'melious' && ids.includes('flux-2-dev')) els.model.value = 'flux-2-dev';
+    else if (ids.includes('gemini-3.1-flash-image')) els.model.value = 'gemini-3.1-flash-image';
+    else if (ids.includes('gpt-image-2')) els.model.value = 'gpt-image-2';
+    else if (ids.includes('gpt-image-1.5')) els.model.value = 'gpt-image-1.5';
+    else if (ids.length) els.model.value = ids[0];
     setConn('ok', 'connected');
   } catch (err) {
     console.error(err);
@@ -252,6 +257,7 @@ async function generate() {
   const n = parseInt(els.n.value, 10);
 
   if (provider === 'sogni') return generateSogni(model, size, n, prompt);
+  if (provider === 'melious') return generateMelious(model, size, n, prompt);
   return generateCli(model, size, n, prompt);
 }
 
@@ -313,6 +319,30 @@ async function generateSogni(model, size, n, prompt) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const msg = data?.error?.message || data?.error || `Request failed (${res.status})`;
+      throw new Error(msg);
+    }
+    if (!addCards(Array.isArray(data?.data) ? data.data : [], model)) {
+      throw new Error('No images returned');
+    }
+  } catch (err) {
+    console.error(err);
+    showError(err.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function generateMelious(model, size, n, prompt) {
+  setBusy(true, 'Generating…');
+  try {
+    const res = await fetch('/api/melious/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, prompt, size, n }),
     });
     const data = await res.json();
     if (!res.ok) {
